@@ -5,6 +5,7 @@ import Carbon.HIToolbox
 final class App: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var clipboard = Clipboard(.general)
+    private let historyLock = HistoryLock()
     private var picker: Picker?
     private var hotKey: EventHotKeyRef?
     private var history: History?
@@ -50,6 +51,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
         Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(checkClipboard),
                              userInfo: nil, repeats: true)
+        Task { _ = await historyLock.unlock() }
     }
 
     @objc private func checkClipboard() {
@@ -60,7 +62,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func show() { picker?.show() }
+    @objc private func show() {
+        Task {
+            if await historyLock.unlock() { picker?.show() }
+        }
+    }
 
     @objc private func enablePaste() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
