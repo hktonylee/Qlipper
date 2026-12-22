@@ -38,15 +38,26 @@ import Testing
     let suite = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
-    var access = PasteAccess(defaults: defaults)
+    let access = PasteAccess(defaults: defaults)
     #expect(access.shouldWarn(trusted: false) == false)
     #expect(access.shouldWarn(trusted: false, pasting: true) == true)
     #expect(access.shouldWarn(trusted: false, pasting: true) == false)
     #expect(access.shouldWarn(trusted: true) == false)
     #expect(access.shouldWarn(trusted: true) == false)
+    #expect(access.trusted)
     #expect(access.shouldWarn(trusted: false) == true)
+    #expect(!access.trusted)
     #expect(access.shouldWarn(trusted: false) == false)
     #expect(access.shouldWarn(trusted: true) == false)
-    var relaunched = PasteAccess(defaults: defaults)
+    let relaunched = PasteAccess(defaults: defaults)
     #expect(relaunched.shouldWarn(trusted: false) == true)
+}
+
+@MainActor @Test func autoPasteOpensPrivacySettingsOnlyWhenNeeded() {
+    var opened: URL?
+    PasteAccess.enable(request: { true }, open: { opened = $0 })
+    #expect(opened == nil)
+    PasteAccess.enable(request: { false }, open: { opened = $0 })
+    #expect(opened?.absoluteString == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    #expect(PasteAccess.instructions.contains("⌘V"))
 }

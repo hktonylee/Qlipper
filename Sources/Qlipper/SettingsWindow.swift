@@ -6,7 +6,8 @@ final class SettingsWindow: NSWindow {
     private let register: (Shortcut) -> Bool
     private let defaults: UserDefaults
 
-    init(history: History, exclusions: ExclusionSettings, defaults: UserDefaults = .standard,
+    init(history: History, exclusions: ExclusionSettings, access: PasteAccess,
+         defaults: UserDefaults = .standard,
          register: @escaping (Shortcut) -> Bool) {
         self.register = register
         self.defaults = defaults
@@ -14,7 +15,7 @@ final class SettingsWindow: NSWindow {
                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
         title = "Qlipper Settings"
         isReleasedWhenClosed = false
-        contentView = NSHostingView(rootView: SettingsView(exclusions: exclusions, history: history,
+        contentView = NSHostingView(rootView: SettingsView(exclusions: exclusions, history: history, access: access,
             defaults: defaults, recorder: self))
         center()
     }
@@ -54,6 +55,7 @@ final class SettingsWindow: NSWindow {
 
 private struct SettingsView: View {
     @ObservedObject var exclusions: ExclusionSettings
+    let access: PasteAccess
     let history: History
     let defaults: UserDefaults
     weak var recorder: SettingsWindow?
@@ -67,8 +69,10 @@ private struct SettingsView: View {
     @State private var failed = false
     @State private var saving = false
 
-    init(exclusions: ExclusionSettings, history: History, defaults: UserDefaults, recorder: SettingsWindow) {
+    init(exclusions: ExclusionSettings, history: History, access: PasteAccess,
+         defaults: UserDefaults, recorder: SettingsWindow) {
         self.exclusions = exclusions
+        self.access = access
         self.history = history
         self.defaults = defaults
         self.recorder = recorder
@@ -84,6 +88,19 @@ private struct SettingsView: View {
 
     var body: some View {
         Form {
+            if !access.trusted {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Permission required for auto-paste").fontWeight(.semibold)
+                        Text(PasteAccess.instructions).fixedSize(horizontal: false, vertical: true)
+                        Button("Enable Auto-Paste…") { PasteAccess.enable() }
+                            .padding(.top, 5)
+                    }
+                }
+                .listRowBackground(Color.orange.opacity(0.1))
+            }
+
             Section {
                 LabeledContent("Open history") {
                     Button(recording ? "Press shortcut…" : shortcut.title) {

@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Observation
 
 @MainActor
 struct Clipboard {
@@ -74,7 +75,29 @@ struct Clipboard {
     }
 }
 
-struct PasteAccess {
+@Observable
+final class PasteAccess {
+    private(set) var trusted = CGPreflightPostEventAccess()
+
+    static var instructions: String {
+        let pane: String
+        if #available(macOS 27.3, *) {
+            pane = "System & App Protection Override"
+        } else if #available(macOS 27, *) {
+            pane = "Device Control and Data Access"
+        } else {
+            pane = "Accessibility"
+        }
+        return "In Privacy & Security → \(pane), enable Qlipper or click + to add Qlipper.app. Until then, select an entry and press ⌘V."
+    }
+
+    @MainActor static func enable(request: () -> Bool = CGRequestPostEventAccess,
+                                  open: (URL) -> Void = { NSWorkspace.shared.open($0) }) {
+        if !request() {
+            open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        }
+    }
+
     private let defaults: UserDefaults
     private var warned = false
 
@@ -82,7 +105,8 @@ struct PasteAccess {
         self.defaults = defaults
     }
 
-    mutating func shouldWarn(trusted: Bool, pasting: Bool = false) -> Bool {
+    func shouldWarn(trusted: Bool, pasting: Bool = false) -> Bool {
+        if self.trusted != trusted { self.trusted = trusted }
         let wasTrusted = defaults.bool(forKey: "hadAccessibilityAccess")
         if trusted != wasTrusted {
             defaults.set(trusted, forKey: "hadAccessibilityAccess")

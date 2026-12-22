@@ -87,7 +87,7 @@ import Testing
     let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256))
     var available = true
     let window = SettingsWindow(history: store, exclusions: ExclusionSettings(defaults: defaults),
-                                defaults: defaults) { _ in available }
+                                access: PasteAccess(defaults: defaults), defaults: defaults) { _ in available }
     defer { window.close() }
     func event(_ code: Int, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,

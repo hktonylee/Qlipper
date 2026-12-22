@@ -8,7 +8,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var clipboard = Clipboard(.general)
     private let historyLock = HistoryLock()
     private var pasteTarget: pid_t?
-    private var access = PasteAccess()
+    private let access = PasteAccess()
     private var picker: Picker?
     private var settings: SettingsWindow?
     private let showItem = NSMenuItem(title: "Open History", action: #selector(show), keyEquivalent: "")
@@ -23,7 +23,6 @@ final class App: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(showItem)
         showItem.target = self
-        menu.addItem(withTitle: "Enable Auto-Paste…", action: #selector(enablePaste), keyEquivalent: "").target = self
         clipboard.excludedApps = exclusions.apps
         exclusions.onChange = { [weak self] apps in self?.clipboard.excludedApps = apps }
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
@@ -92,7 +91,7 @@ final class App: NSObject, NSApplicationDelegate {
         Task {
             guard await historyLock.unlock(), let history else { return }
             if settings == nil {
-                settings = SettingsWindow(history: history, exclusions: exclusions) { [weak self] in
+                settings = SettingsWindow(history: history, exclusions: exclusions, access: access) { [weak self] in
                     self?.register($0) ?? false
                 }
             }
@@ -138,20 +137,16 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func checkAccess(pasting: Bool = false) -> Bool {
-        let trusted = AXIsProcessTrusted()
+        let trusted = CGPreflightPostEventAccess()
         if access.shouldWarn(trusted: trusted, pasting: pasting) {
             let alert = NSAlert()
-            alert.messageText = "Qlipper needs Accessibility access to paste."
-            alert.informativeText = "Enable Qlipper in Privacy & Security → Accessibility. Until then, select an entry and press ⌘V to paste it."
-            alert.addButton(withTitle: "Open Settings")
+            alert.messageText = "Permission required for auto-paste"
+            alert.informativeText = PasteAccess.instructions
+            alert.addButton(withTitle: "Open Privacy & Security…")
             alert.addButton(withTitle: "Later")
-            if alert.runModal() == .alertFirstButtonReturn { enablePaste() }
+            if alert.runModal() == .alertFirstButtonReturn { PasteAccess.enable() }
         }
         return trusted
-    }
-
-    @objc private func enablePaste() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     private func warn(_ message: String) {

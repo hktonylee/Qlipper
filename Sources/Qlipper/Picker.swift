@@ -117,7 +117,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
                 if first && !clips.isEmpty { select(0) }
                 footer.stringValue = clips.isEmpty
                     ? (query.isEmpty ? "Copy something to start your history" : "No matches")
-                    : (AXIsProcessTrusted() ? "↩ Paste" : "↩ Copy, then press ⌘V") + "      ↑↓ Navigate      Esc Close"
+                    : (CGPreflightPostEventAccess() ? "↩ Paste" : "↩ Copy, then press ⌘V") + "      ↑↓ Navigate      Esc Close"
             } catch {
                 guard !Task.isCancelled else { return }
                 loading = nil
