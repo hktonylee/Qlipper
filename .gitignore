@@ -1,3 +1,5 @@
 .build/
 .worktrees/
 .qqq/
+fastlane/report.xml
+fastlane/README.md
