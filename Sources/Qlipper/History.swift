@@ -150,6 +150,14 @@ actor History {
         return try nextClip(statement)
     }
 
+    func delete(_ clip: Clip) throws {
+        // Expiry can free a row ID while the picker is open.
+        let statement = try db.prepare("SELECT id, box, payload IS NOT NULL FROM clips WHERE id = \(clip.id)")
+        defer { sqlite3_finalize(statement) }
+        guard try nextClip(statement) == clip else { return }
+        try db.execute("DELETE FROM clips WHERE id = \(clip.id)")
+    }
+
     func moveToTop(_ clip: Clip) throws {
         // Expiry can free a row ID while the picker is open.
         let statement = try db.prepare("""

@@ -87,6 +87,7 @@ import Testing
     }
     #expect(chosen == first)
     #expect(!panel.isVisible)
+    try await store.append("second match")
     panel.show()
     let search = try #require(stack.arrangedSubviews.first as? NSSearchField)
     let editor = try #require(search.currentEditor() as? NSTextView)
@@ -94,9 +95,24 @@ import Testing
     let start = editor.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
     let firstLetter = search.convert(panel.convertFromScreen(start), from: nil)
     #expect(firstLetter.minX >= search.searchButtonBounds.maxX)
-    for _ in 0..<100 where table.numberOfRows != 1 { try await Task.sleep(for: .milliseconds(10)) }
-    #expect(table.numberOfRows == 1)
+    for _ in 0..<100 where table.numberOfRows != 2 { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(table.numberOfRows == 2)
     #expect(table.selectedRow == 0)
+
+    let delete = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+        timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: "\u{7f}",
+        charactersIgnoringModifiers: "\u{7f}", isARepeat: false, keyCode: 51))
+    table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+    NSApp.sendEvent(delete)
+    for _ in 0..<100 where table.numberOfRows != 1 { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(table.selectedRow == 0)
+    #expect(try await store.page(matching: "").map(\.text) == ["second match", first])
+    NSApp.sendEvent(delete)
+    for _ in 0..<100 where table.numberOfRows != 0 { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(table.numberOfRows == 0)
+    #expect(search.stringValue == "SECOND")
+    #expect(panel.isVisible)
+    #expect(try await store.page(matching: "").map(\.text) == [first])
 
     panel.layoutIfNeeded()
     let row = try #require(stack.arrangedSubviews.last as? NSStackView)
@@ -150,7 +166,7 @@ import Testing
     #expect(try await store.page(matching: "").map(\.text) == ["latest", "middle"])
 }
 
-@Test func skipMovingExpiredClipWithReusedID() async throws {
+@Test func skipMovingOrDeletingExpiredClipWithReusedID() async throws {
     let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256), retention: Retention(days: 1))
     let start = Date(timeIntervalSince1970: 1000000)
     try await store.append("expired", now: start)
@@ -160,5 +176,6 @@ import Testing
     try await store.append("replacement")
     try await store.append("latest")
     try await store.moveToTop(expired)
+    try await store.delete(expired)
     #expect(try await store.page(matching: "").map(\.text) == ["latest", "replacement"])
 }

@@ -129,7 +129,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
                 if first && !clips.isEmpty { select(0) }
                 footer.stringValue = clips.isEmpty
                     ? (query.isEmpty ? "Copy something to start your history" : "No matches")
-                    : (CGPreflightPostEventAccess() ? "↩ Paste" : "↩ Copy, then press ⌘V") + "      ↑↓ Navigate      Esc Close"
+                    : (CGPreflightPostEventAccess() ? "↩ Paste" : "↩ Copy, then press ⌘V") + "      ↑↓ Navigate      ⌘⌫ Delete      Esc Close"
             } catch {
                 guard !Task.isCancelled else { return }
                 loading = nil
@@ -219,6 +219,31 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         let clip = clips[row]
         orderOut(nil)
         choose(clip)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.keyCode == 51, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let row = table.selectedRow
+        guard !event.isARepeat, clips.indices.contains(row) else { return true }
+        let clip = clips[row]
+        Task {
+            do {
+                try await history.delete(clip)
+                guard let index = clips.firstIndex(of: clip) else { return }
+                clips.remove(at: index)
+                if clips.isEmpty {
+                    reload()
+                } else {
+                    table.reloadData()
+                    select(min(index, clips.count - 1))
+                }
+            } catch {
+                footer.stringValue = "Couldn’t delete this entry."
+            }
+        }
+        return true
     }
 
     override func sendEvent(_ event: NSEvent) {
