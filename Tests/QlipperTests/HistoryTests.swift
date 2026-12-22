@@ -63,7 +63,8 @@ import Testing
 @MainActor @Test func pickerSelection() async throws {
     _ = NSApplication.shared
     let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256))
-    try await store.append("first")
+    let first = "first\nline two\nline three\nline four"
+    try await store.append(first)
     try await store.append("second")
     var chosen: String?
     let panel = Picker(history: store) { chosen = $0.text }
@@ -74,6 +75,7 @@ import Testing
     let table = try #require(scroll.documentView as? NSTableView)
     for _ in 0..<100 where table.numberOfRows != 2 { try await Task.sleep(for: .milliseconds(10)) }
     #expect(table.numberOfRows == 2)
+    #expect(table.rect(ofRow: 1).height > table.rect(ofRow: 0).height)
     #expect(table.bounds.width > 400)
     #expect(scroll.bounds.height > 200)
     for code: UInt16 in [125, 36] {
@@ -82,7 +84,7 @@ import Testing
             charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
         panel.sendEvent(key)
     }
-    #expect(chosen == "first")
+    #expect(chosen == first)
     #expect(!panel.isVisible)
     panel.show()
     let search = try #require(stack.arrangedSubviews.first as? NSSearchField)

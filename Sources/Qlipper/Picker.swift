@@ -128,11 +128,16 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
 
     func numberOfRows(in tableView: NSTableView) -> Int { clips.count }
 
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        let lines = Self.previewLines(clips[row].text)
+        return tableView.rowHeight + CGFloat(lines.count - 1) * 17
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         if more && row >= clips.count - 10 { loadPage() }
         let label = NSTextField(labelWithString: "")
         label.attributedStringValue = Self.preview(clips[row].text, matching: search.stringValue)
-        label.maximumNumberOfLines = 1
+        label.maximumNumberOfLines = 3
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.lineBreakMode = .byTruncatingTail
         let icon = NSImageView()
@@ -157,8 +162,18 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         PickerRow()
     }
 
+    private static func previewLines(_ text: String) -> [Substring] {
+        let snippet = text.prefix(300).trimmingCharacters(in: .newlines)
+        var lines = snippet.split(maxSplits: 3, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        if lines.count > 3 {
+            lines.removeLast()
+            lines[2].append("…")
+        }
+        return lines
+    }
+
     static func preview(_ text: String, matching query: String) -> NSAttributedString {
-        let snippet = text.prefix(300).replacingOccurrences(of: "\n", with: " ↵ ")
+        let snippet = previewLines(text).joined(separator: "\n")
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         let result = NSMutableAttributedString(string: snippet, attributes: [
