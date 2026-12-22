@@ -54,6 +54,9 @@ final class SettingsWindow: NSWindow {
 }
 
 private struct SettingsView: View {
+    // Command Line Tools ship the State property wrapper but omit the SDK 27 macro plugin.
+    private typealias ViewState<Value> = SwiftUI.State<Value>
+
     @ObservedObject var exclusions: ExclusionSettings
     let access: PasteAccess
     let history: History
@@ -62,14 +65,14 @@ private struct SettingsView: View {
     @AppStorage private var filter: Bool
     @AppStorage private var movePastedToTop: Bool
     @AppStorage private var imageRowHeight: Double
-    @State private var shortcut: Shortcut
-    @State private var recording = false
-    @State private var count: String
-    @State private var days: String
-    @State private var saved: Retention
-    @State private var confirm = false
-    @State private var failed = false
-    @State private var saving = false
+    @ViewState private var shortcut: Shortcut
+    @ViewState private var recording = false
+    @ViewState private var count: String
+    @ViewState private var days: String
+    @ViewState private var saved: Retention
+    @ViewState private var confirm = false
+    @ViewState private var failed = false
+    @ViewState private var saving = false
 
     init(exclusions: ExclusionSettings, history: History, access: PasteAccess,
          defaults: UserDefaults, recorder: SettingsWindow) {
