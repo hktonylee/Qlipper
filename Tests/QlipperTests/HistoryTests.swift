@@ -70,7 +70,7 @@ import Testing
     panel.show()
     defer { panel.orderOut(nil) }
     let stack = try #require(panel.contentView as? NSStackView)
-    let scroll = try #require(stack.arrangedSubviews[1] as? NSScrollView)
+    let scroll = try #require(stack.arrangedSubviews.compactMap { $0 as? NSScrollView }.first)
     let table = try #require(scroll.documentView as? NSTableView)
     for _ in 0..<100 where table.numberOfRows != 2 { try await Task.sleep(for: .milliseconds(10)) }
     #expect(table.numberOfRows == 2)

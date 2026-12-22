@@ -30,29 +30,40 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         search.placeholderString = "Search clipboard history"
         search.controlSize = .large
         search.font = .systemFont(ofSize: 18)
+        search.isBezeled = false
+        search.drawsBackground = false
+        search.focusRingType = .none
         search.delegate = self
         let column = NSTableColumn(identifier: .init("text"))
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 32
-        table.style = .inset
+        table.rowHeight = 36
+        table.style = .plain
+        table.backgroundColor = .clear
         table.delegate = self
         table.dataSource = self
         table.target = self
         table.action = #selector(clickRow)
         let scroll = NSScrollView()
+        scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.documentView = table
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
 
+        let topRule = NSBox()
+        let bottomRule = NSBox()
+        topRule.boxType = .separator
+        bottomRule.boxType = .separator
+        footer.alignment = .center
         footer.font = .systemFont(ofSize: 12)
         footer.textColor = .secondaryLabelColor
-        let stack = NSStackView(views: [search, scroll, footer])
+        let stack = NSStackView(views: [search, topRule, scroll, bottomRule, footer])
         stack.orientation = .vertical
         stack.alignment = .width
-        stack.spacing = 10
-        stack.edgeInsets = .init(top: 14, left: 14, bottom: 12, right: 14)
+        stack.spacing = 8
+        stack.edgeInsets = .init(top: 12, left: 12, bottom: 10, right: 12)
         contentView = stack
+        footer.setContentHuggingPriority(.init(1), for: .horizontal)
         table.sizeLastColumnToFit()
     }
 
@@ -120,10 +131,39 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         if more && row >= clips.count - 10 { loadPage() }
-        let label = NSTextField(labelWithString: clips[row].text.prefix(300)
-            .replacingOccurrences(of: "\n", with: " ↵ "))
+        let label = NSTextField(labelWithString: "")
+        label.attributedStringValue = Self.preview(clips[row].text, matching: search.stringValue)
+        label.maximumNumberOfLines = 1
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.lineBreakMode = .byTruncatingTail
-        return label
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
+        icon.contentTintColor = .secondaryLabelColor
+        let cell = NSStackView(views: [icon, label])
+        cell.alignment = .centerY
+        cell.spacing = 10
+        cell.edgeInsets = .init(top: 0, left: 3, bottom: 0, right: 5)
+        return cell
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        PickerRow()
+    }
+
+    static func preview(_ text: String, matching query: String) -> NSAttributedString {
+        let snippet = text.prefix(300).replacingOccurrences(of: "\n", with: " ↵ ")
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        let result = NSMutableAttributedString(string: snippet, attributes: [
+            .font: NSFont.systemFont(ofSize: 14), .paragraphStyle: paragraph
+        ])
+        var remaining = snippet[...]
+        while let range = remaining.range(of: query, options: .caseInsensitive, locale: .current) {
+            result.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: 14),
+                                range: NSRange(range, in: snippet))
+            remaining = remaining[range.upperBound...]
+        }
+        return result
     }
 
     private func select(_ row: Int) {
@@ -153,5 +193,17 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         } else {
             super.sendEvent(event)
         }
+    }
+}
+
+private final class PickerRow: NSTableRowView {
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        NSColor.controlAccentColor.withAlphaComponent(0.16).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).fill()
+        NSColor.controlAccentColor.setFill()
+        let bar = NSRect(x: 0, y: bounds.midY - 9, width: 3, height: 18)
+        NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
     }
 }
