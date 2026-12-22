@@ -150,6 +150,17 @@ actor History {
         return try nextClip(statement)
     }
 
+    func moveToTop(_ clip: Clip) throws {
+        // Expiry can free a row ID while the picker is open.
+        let statement = try db.prepare("""
+            SELECT id, box, payload IS NOT NULL FROM clips
+            WHERE id = \(clip.id) AND id < (SELECT MAX(id) FROM clips)
+            """)
+        defer { sqlite3_finalize(statement) }
+        guard try nextClip(statement) == clip else { return }
+        try db.execute("UPDATE clips SET id = (SELECT MAX(id) + 1 FROM clips) WHERE id = \(clip.id)")
+    }
+
     func append(_ text: String, now: Date = Date()) throws {
         try append(PasteboardContent(text), now: now)
     }

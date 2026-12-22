@@ -49,7 +49,10 @@ final class App: NSObject, NSApplicationDelegate {
                         return
                     }
                     guard let target, checkAccess(pasting: true) else { return }
-                    await clipboard.paste(to: target)
+                    guard await clipboard.paste(to: target),
+                          UserDefaults.standard.bool(forKey: "movePastedToTop") else { return }
+                    do { try await history.moveToTop(clip) }
+                    catch { warn("Couldn’t move the pasted clip to the top of history.") }
                 }
             }
         } catch {

@@ -61,17 +61,18 @@ struct Clipboard {
 
     func paste(to target: pid_t,
                frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
-               post: (pid_t, CGEvent) -> Void = { $1.postToPid($0) }) async {
+               post: (pid_t, CGEvent) -> Void = { $1.postToPid($0) }) async -> Bool {
         // Let the nonactivating panel release keyboard focus before sending ⌘V.
         try? await Task.sleep(for: .milliseconds(75))
         guard target != getpid(), frontmost() == target, board.changeCount == change,
               let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
-        else { return }
+        else { return false }
         down.flags = .maskCommand
         up.flags = .maskCommand
         post(target, down)
         post(target, up)
+        return true
     }
 }
 

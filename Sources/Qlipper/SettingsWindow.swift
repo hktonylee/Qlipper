@@ -60,6 +60,7 @@ private struct SettingsView: View {
     let defaults: UserDefaults
     weak var recorder: SettingsWindow?
     @AppStorage private var filter: Bool
+    @AppStorage private var movePastedToTop: Bool
     @State private var shortcut: Shortcut
     @State private var recording = false
     @State private var count: String
@@ -77,6 +78,7 @@ private struct SettingsView: View {
         self.defaults = defaults
         self.recorder = recorder
         _filter = AppStorage(wrappedValue: false, "filterPasswords", store: defaults)
+        _movePastedToTop = AppStorage(wrappedValue: false, "movePastedToTop", store: defaults)
         _shortcut = State(initialValue: Shortcut.load(from: defaults))
         let policy = Retention(defaults: defaults)
         _saved = State(initialValue: policy)
@@ -123,6 +125,7 @@ private struct SettingsView: View {
             } header: { Text("Clipboard Privacy") }
 
             Section {
+                Toggle("Move pasted clips to the top", isOn: $movePastedToTop)
                 LabeledContent("Maximum clips") {
                     TextField("", text: $count, prompt: Text("Unlimited"))
                         .labelsHidden().multilineTextAlignment(.trailing).frame(width: 120)

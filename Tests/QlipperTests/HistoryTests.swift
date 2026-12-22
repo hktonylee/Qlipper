@@ -119,3 +119,35 @@ import Testing
     try await reopened.expire(now: start.addingTimeInterval(86400))
     #expect(try await reopened.page(matching: "").isEmpty)
 }
+
+@Test func movePastedClipWithoutDuplicatingOrExtendingExpiry() async throws {
+    let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256), retention: Retention(days: 1))
+    let start = Date(timeIntervalSince1970: 1000000)
+    let content = PasteboardContent(items: [[.init(type: "app.qlipper.binary", data: Data([1, 2]))]])
+    try await store.append(content, now: start)
+    try await store.append("middle", now: start.addingTimeInterval(1))
+    try await store.append("latest", now: start.addingTimeInterval(2))
+    let original = try await store.page(matching: "")
+    try await store.moveToTop(try #require(original.last))
+    let reordered = try await store.page(matching: "")
+    #expect(reordered.map(\.text) == [content.title, "latest", "middle"])
+    let top = try #require(reordered.first)
+    #expect(try await store.content(for: top) == content)
+    try await store.moveToTop(top)
+    #expect(try await store.page(matching: "") == reordered)
+    try await store.expire(now: start.addingTimeInterval(86400))
+    #expect(try await store.page(matching: "").map(\.text) == ["latest", "middle"])
+}
+
+@Test func skipMovingExpiredClipWithReusedID() async throws {
+    let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256), retention: Retention(days: 1))
+    let start = Date(timeIntervalSince1970: 1000000)
+    try await store.append("expired", now: start)
+    let clips = try await store.page(matching: "")
+    let expired = try #require(clips.first)
+    try await store.expire(now: start.addingTimeInterval(86400))
+    try await store.append("replacement")
+    try await store.append("latest")
+    try await store.moveToTop(expired)
+    #expect(try await store.page(matching: "").map(\.text) == ["latest", "replacement"])
+}
