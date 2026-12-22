@@ -10,6 +10,8 @@ final class App: NSObject, NSApplicationDelegate {
     private var pasteTarget: pid_t?
     private var access = PasteAccess()
     private var picker: Picker?
+    private var settings: SettingsWindow?
+    private let showItem = NSMenuItem(title: "Open History", action: #selector(show), keyEquivalent: "")
     private var hotKey: EventHotKeyRef?
     private var history: History?
 
@@ -19,12 +21,12 @@ final class App: NSObject, NSApplicationDelegate {
         icon?.accessibilityDescription = "Qlipper"
         item.button?.image = icon
         let menu = NSMenu()
-        let showItem = menu.addItem(withTitle: "Open History   ⇧⌘V", action: #selector(show), keyEquivalent: "")
+        menu.addItem(showItem)
         showItem.target = self
         menu.addItem(withTitle: "Enable Auto-Paste…", action: #selector(enablePaste), keyEquivalent: "").target = self
         clipboard.excludedApps = exclusions.apps
         exclusions.onChange = { [weak self] apps in self?.clipboard.excludedApps = apps }
-        exclusions.addSettings(to: menu)
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Qlipper", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
@@ -35,7 +37,7 @@ final class App: NSObject, NSApplicationDelegate {
                                                     attributes: [.posixPermissions: 0o700])
             let path = directory.appending(path: "history.sqlite").path
             let key = try historyKey(createIfMissing: !FileManager.default.fileExists(atPath: path))
-            let history = try History(path: path, key: key)
+            let history = try History(path: path, key: key, retention: Retention(defaults: .standard))
             self.history = history
             picker = Picker(history: history) { [weak self] text in
                 guard let self else { return }
@@ -58,17 +60,49 @@ final class App: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { (NSApp.delegate as? App)?.show() }
             return noErr
         }, 1, &type, nil, nil)
-        let id = EventHotKeyID(signature: 0x514C4950, id: 1)
-        if handler != noErr || RegisterEventHotKey(UInt32(kVK_ANSI_V), UInt32(cmdKey | shiftKey), id,
-                                                   GetApplicationEventTarget(), 0, &hotKey) != noErr {
-            showItem.title = "Open History"
-            warn("⇧⌘V unavailable. Open history from the menu bar.")
+        let shortcut = Shortcut.load(from: .standard)
+        if handler != noErr || !register(shortcut) {
+            warn("\(shortcut.title) unavailable. Open history from the menu bar.")
         }
+        Timer.scheduledTimer(timeInterval: 60, target: self, selector: #selector(expireHistory),
+                             userInfo: nil, repeats: true)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appDeactivated),
             name: NSWorkspace.didDeactivateApplicationNotification, object: nil)
         Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(checkClipboard),
                              userInfo: nil, repeats: true)
         Task { _ = await historyLock.unlock() }
+    }
+
+    private func register(_ shortcut: Shortcut) -> Bool {
+        if hotKey != nil && shortcut == Shortcut.load(from: .standard) { return true }
+        var replacement: EventHotKeyRef?
+        let id = EventHotKeyID(signature: 0x514C4950, id: 1)
+        guard RegisterEventHotKey(shortcut.code, shortcut.modifiers, id,
+                                  GetApplicationEventTarget(), 0, &replacement) == noErr else { return false }
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        hotKey = replacement
+        showItem.title = "Open History   \(shortcut.title)"
+        return true
+    }
+
+    @objc private func openSettings() {
+        Task {
+            guard await historyLock.unlock(), let history else { return }
+            if settings == nil {
+                settings = SettingsWindow(history: history, exclusions: exclusions) { [weak self] in
+                    self?.register($0) ?? false
+                }
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            settings?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    @objc private func expireHistory() {
+        Task {
+            do { try await history?.expire() }
+            catch { warn("Couldn’t expire history. Check disk space and permissions.") }
+        }
     }
 
     @objc private func appDeactivated(_ notification: Notification) {
@@ -82,6 +116,7 @@ final class App: NSObject, NSApplicationDelegate {
         _ = checkAccess()
         guard let text = clipboard.readChange(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier),
               let history else { return }
+        if PasswordFilter.shouldSkip(text) { return }
         Task {
             do { try await history.append(text) }
             catch { warn("Couldn’t save clipboard text. Check disk space and permissions.") }
