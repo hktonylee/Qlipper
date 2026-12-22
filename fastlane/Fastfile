@@ -2,7 +2,7 @@ require "fileutils"
 
 opt_out_usage
 
-desc "Build and ad hoc sign Qlipper.app"
+desc "Build and sign Qlipper.app with Apple Development"
 lane :build do
   Dir.chdir(File.expand_path("..", __dir__)) do
     sh("swift", "build", "-c", "release")
@@ -14,7 +14,7 @@ lane :build do
     FileUtils.cp(["Icons/AppIcon.icns", "Icons/PaperclipTemplate.svg"], "#{contents}/Resources")
     FileUtils.cp("Info.plist", contents)
     FileUtils.cp("#{bin}/Qlipper", "#{contents}/MacOS")
-    sh("codesign", "--force", "--sign", "-", app)
+    sh("codesign", "--force", "--sign", "Apple Development", app)
     sh("codesign", "--verify", "--strict", app)
   end
 end
