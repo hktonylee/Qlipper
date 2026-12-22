@@ -30,7 +30,6 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         search.placeholderString = "Search clipboard history"
         search.controlSize = .large
         search.font = .systemFont(ofSize: 18)
-        search.isBezeled = false
         search.drawsBackground = false
         search.focusRingType = .none
         search.delegate = self

@@ -86,8 +86,11 @@ import Testing
     #expect(!panel.isVisible)
     panel.show()
     let search = try #require(stack.arrangedSubviews.first as? NSSearchField)
-    search.stringValue = "SECOND"
-    panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: search))
+    let editor = try #require(search.currentEditor() as? NSTextView)
+    editor.insertText("SECOND", replacementRange: editor.selectedRange())
+    let start = editor.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
+    let firstLetter = search.convert(panel.convertFromScreen(start), from: nil)
+    #expect(firstLetter.minX >= search.searchButtonBounds.maxX)
     for _ in 0..<100 where table.numberOfRows != 1 { try await Task.sleep(for: .milliseconds(10)) }
     #expect(table.numberOfRows == 1)
     #expect(table.selectedRow == 0)
