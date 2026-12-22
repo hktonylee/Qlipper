@@ -38,7 +38,7 @@ final class App: NSObject, NSApplicationDelegate {
             let key = try historyKey(createIfMissing: !FileManager.default.fileExists(atPath: path))
             let history = try History(path: path, key: key, retention: Retention(defaults: .standard))
             self.history = history
-            picker = Picker(history: history) { [weak self] clip in
+            picker = Picker(history: history, openSettings: { [weak self] in self?.openSettings() }) { [weak self] clip in
                 guard let self else { return }
                 let target = pasteTarget
                 let change = clipboard.board.changeCount

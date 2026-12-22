@@ -67,7 +67,8 @@ import Testing
     try await store.append(first)
     try await store.append("second")
     var chosen: String?
-    let panel = Picker(history: store) { chosen = $0.text }
+    var openedSettings = false
+    let panel = Picker(history: store, openSettings: { openedSettings = true }) { chosen = $0.text }
     panel.show()
     defer { panel.orderOut(nil) }
     let stack = try #require(panel.contentView as? NSStackView)
@@ -96,6 +97,16 @@ import Testing
     for _ in 0..<100 where table.numberOfRows != 1 { try await Task.sleep(for: .milliseconds(10)) }
     #expect(table.numberOfRows == 1)
     #expect(table.selectedRow == 0)
+
+    panel.layoutIfNeeded()
+    let row = try #require(stack.arrangedSubviews.last as? NSStackView)
+    let settings = try #require(row.arrangedSubviews.last as? NSButton)
+    #expect(settings.image != nil)
+    #expect(settings.frame.maxX == row.bounds.maxX)
+    settings.performClick(nil)
+    #expect(openedSettings)
+    #expect(!panel.isVisible)
+    #expect(chosen == first)
 }
 
 @Test func onlyConsecutiveExactCopiesCollapse() async throws {

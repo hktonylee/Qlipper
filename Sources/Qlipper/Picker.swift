@@ -6,6 +6,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
     private let table = NSTableView()
     private let footer = NSTextField(labelWithString: "")
     private let history: History
+    private let openSettings: () -> Void
     private let choose: (Clip) -> Void
     private var clips = [Clip]()
     private var loading: Task<Void, Never>?
@@ -13,8 +14,9 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
 
     override var canBecomeKey: Bool { true }
 
-    init(history: History, choose: @escaping (Clip) -> Void) {
+    init(history: History, openSettings: @escaping () -> Void, choose: @escaping (Clip) -> Void) {
         self.history = history
+        self.openSettings = openSettings
         self.choose = choose
         super.init(contentRect: NSRect(x: 0, y: 0, width: 540, height: 390),
                    styleMask: [.titled, .nonactivatingPanel, .fullSizeContentView],
@@ -56,7 +58,18 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         footer.alignment = .center
         footer.font = .systemFont(ofSize: 12)
         footer.textColor = .secondaryLabelColor
-        let stack = NSStackView(views: [search, topRule, scroll, bottomRule, footer])
+        let gear = NSImage(systemSymbolName: "gearshape", accessibilityDescription: "Settings")
+        let settings = NSButton(image: gear ?? NSImage(), target: self, action: #selector(clickSettings))
+        settings.isBordered = false
+        settings.contentTintColor = .secondaryLabelColor
+        settings.toolTip = "Settings…"
+        settings.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        settings.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        let spacer = NSView()
+        let footerRow = NSStackView(views: [spacer, footer, settings])
+        footerRow.alignment = .centerY
+        spacer.widthAnchor.constraint(equalTo: settings.widthAnchor).isActive = true
+        let stack = NSStackView(views: [search, topRule, scroll, bottomRule, footerRow])
         stack.orientation = .vertical
         stack.alignment = .width
         stack.spacing = 8
@@ -192,6 +205,11 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         guard clips.indices.contains(row) else { return }
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         table.scrollRowToVisible(row)
+    }
+
+    @objc private func clickSettings() {
+        orderOut(nil)
+        openSettings()
     }
 
     @objc private func clickRow() { accept(table.clickedRow) }
