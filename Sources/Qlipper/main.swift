@@ -49,13 +49,23 @@ final class App: NSObject, NSApplicationDelegate {
             showItem.title = "Open History"
             warn("⇧⌘V unavailable. Open history from the menu bar.")
         }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appDeactivated),
+            name: NSWorkspace.didDeactivateApplicationNotification, object: nil)
         Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(checkClipboard),
                              userInfo: nil, repeats: true)
         Task { _ = await historyLock.unlock() }
     }
 
+    @objc private func appDeactivated(_ notification: Notification) {
+        // A copy followed by a quick app switch can fall between polls.
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              let id = app.bundleIdentifier else { return }
+        clipboard.appDeactivated(id)
+    }
+
     @objc private func checkClipboard() {
-        guard let text = clipboard.readChange(), let history else { return }
+        guard let text = clipboard.readChange(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier),
+              let history else { return }
         Task {
             do { try await history.append(text) }
             catch { warn("Couldn’t save clipboard text. Check disk space and permissions.") }
