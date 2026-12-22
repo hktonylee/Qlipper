@@ -74,7 +74,6 @@ final class App: NSObject, NSApplicationDelegate {
             name: NSWorkspace.didDeactivateApplicationNotification, object: nil)
         Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(checkClipboard),
                              userInfo: nil, repeats: true)
-        Task { _ = await historyLock.unlock() }
     }
 
     private func register(_ shortcut: Shortcut) -> Bool {
