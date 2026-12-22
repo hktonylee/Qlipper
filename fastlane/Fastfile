@@ -5,10 +5,10 @@ opt_out_usage
 desc "Build and ad hoc sign Qlipper.app"
 lane :build do
   Dir.chdir(File.expand_path("..", __dir__)) do
-    app = ".build/Qlipper.app"
-    contents = "#{app}/Contents"
     sh("swift", "build", "-c", "release")
     bin = sh("swift", "build", "-c", "release", "--show-bin-path").strip
+    app = "#{bin}/Qlipper.app"
+    contents = "#{app}/Contents"
 
     FileUtils.mkdir_p(["#{contents}/MacOS", "#{contents}/Resources"])
     FileUtils.cp(["Icons/AppIcon.icns", "Icons/PaperclipTemplate.svg"], "#{contents}/Resources")
