@@ -113,7 +113,28 @@ actor History {
         try db.prune(Retention(days: retention.days), now: now)
     }
 
+    private func nextClip(_ statement: OpaquePointer) throws -> Clip? {
+        let status = sqlite3_step(statement)
+        if status == SQLITE_DONE { return nil }
+        guard status == SQLITE_ROW, let bytes = sqlite3_column_blob(statement, 1) else {
+            throw HistoryError.database
+        }
+        let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 1)))
+        let box = try AES.GCM.SealedBox(combined: data)
+        let text = String(decoding: try AES.GCM.open(box, using: key), as: UTF8.self)
+        return Clip(id: sqlite3_column_int64(statement, 0), text: text)
+    }
+
+    private func latestClip() throws -> Clip? {
+        let statement = try db.prepare("SELECT id, box FROM clips ORDER BY id DESC LIMIT 1")
+        defer { sqlite3_finalize(statement) }
+        return try nextClip(statement)
+    }
+
     func append(_ text: String, now: Date = Date()) throws {
+        if let latest = try latestClip(), latest.text.utf8.elementsEqual(text.utf8) {
+            return
+        }
         let box = try AES.GCM.seal(Data(text.utf8), using: key)
         guard let bytes = box.combined else { throw HistoryError.invalidKey }
         let statement = try db.prepare("INSERT INTO clips (box, created) VALUES (?, ?)")
@@ -140,16 +161,9 @@ actor History {
                 try Task.checkCancellation()
             }
             scanned += 1
-            let status = sqlite3_step(statement)
-            if status == SQLITE_DONE { break }
-            guard status == SQLITE_ROW, let bytes = sqlite3_column_blob(statement, 1) else {
-                throw HistoryError.database
-            }
-            let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 1)))
-            let box = try AES.GCM.SealedBox(combined: data)
-            let text = String(decoding: try AES.GCM.open(box, using: key), as: UTF8.self)
-            if query.isEmpty || text.localizedCaseInsensitiveContains(query) {
-                clips.append(Clip(id: sqlite3_column_int64(statement, 0), text: text))
+            guard let clip = try nextClip(statement) else { break }
+            if query.isEmpty || clip.text.localizedCaseInsensitiveContains(query) {
+                clips.append(clip)
             }
         }
         return clips

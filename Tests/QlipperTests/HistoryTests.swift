@@ -92,3 +92,25 @@ import Testing
     #expect(table.numberOfRows == 1)
     #expect(table.selectedRow == 0)
 }
+
+@Test func onlyConsecutiveExactCopiesCollapse() async throws {
+    let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256))
+    for text in ["A", "A", "A", "B", "A", "a", "a ", "a "] {
+        try await store.append(text)
+    }
+    #expect(try await store.page(matching: "").map(\.text) == ["a ", "a", "A", "B", "A"])
+}
+
+@Test func repeatedCopyAfterRestartKeepsOriginalExpiry() async throws {
+    let path = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).path
+    defer { try? FileManager.default.removeItem(atPath: path) }
+    let key = SymmetricKey(size: .bits256)
+    let start = Date(timeIntervalSince1970: 1000000)
+    let store = try History(path: path, key: key)
+    try await store.append("same", now: start)
+    let reopened = try History(path: path, key: key, retention: Retention(days: 1), now: start)
+    try await reopened.append("same", now: start.addingTimeInterval(60))
+    #expect(try await reopened.page(matching: "") == [Clip(id: 1, text: "same")])
+    try await reopened.expire(now: start.addingTimeInterval(86400))
+    #expect(try await reopened.page(matching: "").isEmpty)
+}
