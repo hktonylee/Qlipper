@@ -7,6 +7,8 @@ final class App: NSObject, NSApplicationDelegate {
     private let exclusions = ExclusionSettings()
     private var clipboard = Clipboard(.general)
     private let historyLock = HistoryLock()
+    private var pasteTarget: pid_t?
+    private var access = PasteAccess()
     private var picker: Picker?
     private var hotKey: EventHotKeyRef?
     private var history: History?
@@ -37,7 +39,13 @@ final class App: NSObject, NSApplicationDelegate {
             self.history = history
             picker = Picker(history: history) { [weak self] text in
                 guard let self else { return }
-                if clipboard.write(text) { paste() } else { warn("Couldn’t copy this entry.") }
+                guard clipboard.write(text) else {
+                    warn("Couldn’t copy this entry.")
+                    return
+                }
+                guard let target = pasteTarget else { return }
+                guard checkAccess(pasting: true) else { return }
+                Task { [clipboard] in await clipboard.paste(to: target) }
             }
         } catch {
             warn("Couldn’t open history. Check Keychain and folder access.")
@@ -71,6 +79,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     @objc private func checkClipboard() {
+        _ = checkAccess()
         guard let text = clipboard.readChange(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier),
               let history else { return }
         Task {
@@ -81,8 +90,25 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func show() {
         Task {
-            if await historyLock.unlock() { picker?.show() }
+            guard await historyLock.unlock(), let picker else { return }
+            if !picker.isVisible {
+                pasteTarget = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            }
+            picker.show()
         }
+    }
+
+    private func checkAccess(pasting: Bool = false) -> Bool {
+        let trusted = AXIsProcessTrusted()
+        if access.shouldWarn(trusted: trusted, pasting: pasting) {
+            let alert = NSAlert()
+            alert.messageText = "Qlipper needs Accessibility access to paste."
+            alert.informativeText = "Enable Qlipper in Privacy & Security → Accessibility. Until then, select an entry and press ⌘V to paste it."
+            alert.addButton(withTitle: "Open Settings")
+            alert.addButton(withTitle: "Later")
+            if alert.runModal() == .alertFirstButtonReturn { enablePaste() }
+        }
+        return trusted
     }
 
     @objc private func enablePaste() {

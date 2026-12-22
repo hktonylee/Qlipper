@@ -37,15 +37,42 @@ struct Clipboard {
         change = board.changeCount
         return written
     }
+
+    func paste(to target: pid_t,
+               frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+               post: (pid_t, CGEvent) -> Void = { $1.postToPid($0) }) async {
+        // Let the nonactivating panel release keyboard focus before sending ⌘V.
+        try? await Task.sleep(for: .milliseconds(75))
+        guard target != getpid(), frontmost() == target, board.changeCount == change,
+              let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
+        else { return }
+        down.flags = .maskCommand
+        up.flags = .maskCommand
+        post(target, down)
+        post(target, up)
+    }
 }
 
-func paste() {
-    guard AXIsProcessTrusted(),
-          let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-          let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false)
-    else { return }
-    down.flags = .maskCommand
-    up.flags = .maskCommand
-    down.post(tap: .cghidEventTap)
-    up.post(tap: .cghidEventTap)
+struct PasteAccess {
+    private let defaults: UserDefaults
+    private var warned = false
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    mutating func shouldWarn(trusted: Bool, pasting: Bool = false) -> Bool {
+        let wasTrusted = defaults.bool(forKey: "hadAccessibilityAccess")
+        if trusted != wasTrusted {
+            defaults.set(trusted, forKey: "hadAccessibilityAccess")
+        }
+        if trusted {
+            warned = false
+            return false
+        }
+        guard !warned, wasTrusted || pasting else { return false }
+        warned = true
+        return true
+    }
 }
