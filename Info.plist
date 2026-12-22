@@ -11,6 +11,6 @@
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSPasteboardUsageDescription</key><string>Qlipper saves copied text to your encrypted local history for searching and pasting.</string>
+    <key>NSPasteboardUsageDescription</key><string>Qlipper saves clipboard contents to your encrypted local history for searching and pasting.</string>
 </dict>
 </plist>

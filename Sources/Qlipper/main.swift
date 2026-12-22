@@ -39,15 +39,19 @@ final class App: NSObject, NSApplicationDelegate {
             let key = try historyKey(createIfMissing: !FileManager.default.fileExists(atPath: path))
             let history = try History(path: path, key: key, retention: Retention(defaults: .standard))
             self.history = history
-            picker = Picker(history: history) { [weak self] text in
+            picker = Picker(history: history) { [weak self] clip in
                 guard let self else { return }
-                guard clipboard.write(text) else {
-                    warn("Couldn’t copy this entry.")
-                    return
+                let target = pasteTarget
+                let change = clipboard.board.changeCount
+                Task {
+                    guard let content = try? await history.content(for: clip),
+                          clipboard.board.changeCount == change, clipboard.write(content) else {
+                        warn("Couldn’t copy this entry.")
+                        return
+                    }
+                    guard let target, checkAccess(pasting: true) else { return }
+                    await clipboard.paste(to: target)
                 }
-                guard let target = pasteTarget else { return }
-                guard checkAccess(pasting: true) else { return }
-                Task { [clipboard] in await clipboard.paste(to: target) }
             }
         } catch {
             warn("Couldn’t open history. Check Keychain and folder access.")
@@ -114,12 +118,13 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func checkClipboard() {
         _ = checkAccess()
-        guard let text = clipboard.readChange(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier),
+        guard let content = clipboard.readChange(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier),
               let history else { return }
+        let text = content.title
         if PasswordFilter.shouldSkip(text) { return }
         Task {
-            do { try await history.append(text) }
-            catch { warn("Couldn’t save clipboard text. Check disk space and permissions.") }
+            do { try await history.append(content) }
+            catch { warn("Couldn’t save clipboard contents. Check disk space and permissions.") }
         }
     }
 

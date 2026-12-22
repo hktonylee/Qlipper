@@ -27,7 +27,7 @@ import Testing
     board.setString("normal", forType: .string)
     board.setString("com.apple.TextEdit", forType: .init("org.nspasteboard.source"))
     clipboard.appDeactivated("com.apple.TextEdit")
-    #expect(clipboard.readChange(frontmost: "com.apple.TextEdit") == "normal")
+    #expect(clipboard.readChange(frontmost: "com.apple.TextEdit") == PasteboardContent("normal"))
 }
 
 @MainActor @Test func excludedAppsSettings() throws {
@@ -47,7 +47,7 @@ import Testing
     #expect(clipboard.excludedApps.isEmpty)
     board.clearContents()
     board.setString("allowed", forType: .string)
-    #expect(clipboard.readChange(frontmost: "com.apple.Passwords") == "allowed")
+    #expect(clipboard.readChange(frontmost: "com.apple.Passwords") == PasteboardContent("allowed"))
 
     settings.addApp("com.example.private")
     settings.addApp("com.example.private")

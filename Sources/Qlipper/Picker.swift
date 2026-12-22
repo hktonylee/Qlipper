@@ -6,14 +6,14 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
     private let table = NSTableView()
     private let footer = NSTextField(labelWithString: "")
     private let history: History
-    private let choose: (String) -> Void
+    private let choose: (Clip) -> Void
     private var clips = [Clip]()
     private var loading: Task<Void, Never>?
     private var more = false
 
     override var canBecomeKey: Bool { true }
 
-    init(history: History, choose: @escaping (String) -> Void) {
+    init(history: History, choose: @escaping (Clip) -> Void) {
         self.history = history
         self.choose = choose
         super.init(contentRect: NSRect(x: 0, y: 0, width: 540, height: 390),
@@ -116,7 +116,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
                 table.reloadData()
                 if first && !clips.isEmpty { select(0) }
                 footer.stringValue = clips.isEmpty
-                    ? (query.isEmpty ? "Copy text to start your history" : "No matches")
+                    ? (query.isEmpty ? "Copy something to start your history" : "No matches")
                     : (AXIsProcessTrusted() ? "↩ Paste" : "↩ Copy, then press ⌘V") + "      ↑↓ Navigate      Esc Close"
             } catch {
                 guard !Task.isCancelled else { return }
@@ -137,8 +137,16 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.lineBreakMode = .byTruncatingTail
         let icon = NSImageView()
-        icon.image = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)
-        icon.contentTintColor = .secondaryLabelColor
+        if let thumbnail = clips[row].thumbnail, let image = NSImage(data: thumbnail) {
+            icon.image = image
+            icon.imageScaling = .scaleProportionallyUpOrDown
+            icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
+            icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        } else {
+            let symbol = clips[row].payloadTag == nil ? "doc.text" : "doc.on.clipboard"
+            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            icon.contentTintColor = .secondaryLabelColor
+        }
         let cell = NSStackView(views: [icon, label])
         cell.alignment = .centerY
         cell.spacing = 10
@@ -176,9 +184,9 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
 
     private func accept(_ row: Int) {
         guard clips.indices.contains(row) else { return }
-        let text = clips[row].text
+        let clip = clips[row]
         orderOut(nil)
-        choose(text)
+        choose(clip)
     }
 
     override func sendEvent(_ event: NSEvent) {

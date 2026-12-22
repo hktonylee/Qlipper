@@ -52,9 +52,9 @@ import Testing
     board.clearContents()
     #expect(clipboard.readChange() == nil)
     board.setString("new", forType: .string)
-    #expect(clipboard.readChange() == "new")
+    #expect(clipboard.readChange() == PasteboardContent("new"))
     #expect(clipboard.readChange() == nil)
-    let written = clipboard.write("picked")
+    let written = clipboard.write(PasteboardContent("picked"))
     #expect(written)
     #expect(board.string(forType: .string) == "picked")
     #expect(clipboard.readChange() == nil)
@@ -66,7 +66,7 @@ import Testing
     try await store.append("first")
     try await store.append("second")
     var chosen: String?
-    let panel = Picker(history: store) { chosen = $0 }
+    let panel = Picker(history: store) { chosen = $0.text }
     panel.show()
     defer { panel.orderOut(nil) }
     let stack = try #require(panel.contentView as? NSStackView)

@@ -7,7 +7,7 @@ import Testing
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     var clipboard = Clipboard(board)
-    #expect(clipboard.write("selected") == true)
+    #expect(clipboard.write(PasteboardContent("selected")) == true)
     let target = getpid() + 1
     var events = [CGEventType]()
     await clipboard.paste(to: target, frontmost: { target }) { pid, event in
@@ -24,7 +24,7 @@ import Testing
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     var clipboard = Clipboard(board)
-    #expect(clipboard.write("selected") == true)
+    #expect(clipboard.write(PasteboardContent("selected")) == true)
     let target = getpid() + 1
     let unexpected: (pid_t, CGEvent) -> Void = { _, _ in Issue.record("Unexpected paste") }
     await clipboard.paste(to: getpid(), frontmost: { getpid() }, post: unexpected)
