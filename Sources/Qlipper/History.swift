@@ -188,6 +188,10 @@ actor History {
         return try PropertyListDecoder().decode(PasteboardContent.self, from: AES.GCM.open(box, using: key))
     }
 
+    func thumbnail(for clip: Clip, maxPixels: Int) throws -> Data? {
+        try content(for: clip).thumbnail(maxPixels: maxPixels)
+    }
+
     func append(_ content: PasteboardContent, now: Date = Date()) throws {
         let text = content.title
         if let latest = try latestClip(), latest.text == text, try self.content(for: latest) == content {

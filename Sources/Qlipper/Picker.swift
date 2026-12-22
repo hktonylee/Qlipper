@@ -2,6 +2,9 @@ import AppKit
 
 @MainActor
 final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
+    static let imageRowHeights = 36.0...180.0
+    private let defaults: UserDefaults
+    private var imageRowHeight = CGFloat(imageRowHeights.lowerBound)
     private let search = NSSearchField()
     private let table = NSTableView()
     private let footer = NSTextField(labelWithString: "")
@@ -14,7 +17,9 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
 
     override var canBecomeKey: Bool { true }
 
-    init(history: History, openSettings: @escaping () -> Void, choose: @escaping (Clip) -> Void) {
+    init(history: History, defaults: UserDefaults = .standard,
+         openSettings: @escaping () -> Void, choose: @escaping (Clip) -> Void) {
+        self.defaults = defaults
         self.history = history
         self.openSettings = openSettings
         self.choose = choose
@@ -38,7 +43,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         let column = NSTableColumn(identifier: .init("text"))
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 36
+        table.rowHeight = CGFloat(Self.imageRowHeights.lowerBound)
         table.style = .plain
         table.backgroundColor = .clear
         table.delegate = self
@@ -104,6 +109,8 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
     func controlTextDidChange(_ notification: Notification) { reload() }
 
     private func reload() {
+        let height = defaults.double(forKey: "maxImageRowHeight").rounded()
+        imageRowHeight = CGFloat(min(max(height, Self.imageRowHeights.lowerBound), Self.imageRowHeights.upperBound))
         loading?.cancel()
         loading = nil
         clips.removeAll()
@@ -142,6 +149,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
     func numberOfRows(in tableView: NSTableView) -> Int { clips.count }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        if clips[row].thumbnail != nil { return imageRowHeight }
         let lines = Self.previewLines(clips[row].text)
         return tableView.rowHeight + CGFloat(lines.count - 1) * 17
     }
@@ -157,8 +165,19 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         if let thumbnail = clips[row].thumbnail, let image = NSImage(data: thumbnail) {
             icon.image = image
             icon.imageScaling = .scaleProportionallyUpOrDown
-            icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
-            icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
+            let side = imageRowHeight - 8
+            icon.widthAnchor.constraint(equalToConstant: side).isActive = true
+            icon.heightAnchor.constraint(equalToConstant: side).isActive = true
+            label.maximumNumberOfLines = min(3, Int(side / 17))
+            let pixels = Int(ceil(side * backingScaleFactor))
+            if pixels > PasteboardContent.previewPixels {
+                let clip = clips[row]
+                Task { [weak icon, history] in
+                    guard icon != nil, let data = try? await history.thumbnail(for: clip, maxPixels: pixels),
+                          let larger = NSImage(data: data) else { return }
+                    icon?.image = larger
+                }
+            }
         } else {
             let symbol = clips[row].payloadTag == nil ? "doc.text" : "doc.on.clipboard"
             icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)

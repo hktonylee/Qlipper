@@ -61,6 +61,7 @@ private struct SettingsView: View {
     weak var recorder: SettingsWindow?
     @AppStorage private var filter: Bool
     @AppStorage private var movePastedToTop: Bool
+    @AppStorage private var imageRowHeight: Double
     @State private var shortcut: Shortcut
     @State private var recording = false
     @State private var count: String
@@ -79,6 +80,7 @@ private struct SettingsView: View {
         self.recorder = recorder
         _filter = AppStorage(wrappedValue: false, "filterPasswords", store: defaults)
         _movePastedToTop = AppStorage(wrappedValue: false, "movePastedToTop", store: defaults)
+        _imageRowHeight = AppStorage(wrappedValue: Picker.imageRowHeights.lowerBound, "maxImageRowHeight", store: defaults)
         _shortcut = State(initialValue: Shortcut.load(from: defaults))
         let policy = Retention(defaults: defaults)
         _saved = State(initialValue: policy)
@@ -126,6 +128,12 @@ private struct SettingsView: View {
 
             Section {
                 Toggle("Move pasted clips to the top", isOn: $movePastedToTop)
+                LabeledContent("Maximum image row height") {
+                    Text("\(Int(imageRowHeight.rounded())) pt").monospacedDigit()
+                    Slider(value: $imageRowHeight, in: Picker.imageRowHeights) {
+                        Text("Maximum image row height")
+                    }.labelsHidden().frame(width: 120)
+                }
                 LabeledContent("Maximum clips") {
                     TextField("", text: $count, prompt: Text("Unlimited"))
                         .labelsHidden().multilineTextAlignment(.trailing).frame(width: 120)

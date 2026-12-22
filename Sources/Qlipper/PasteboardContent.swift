@@ -38,12 +38,14 @@ struct PasteboardContent: Codable, Equatable, Sendable {
         }.joined(separator: ", ")
     }
 
-    func thumbnail() -> Data? {
+    static let previewPixels = 56
+
+    func thumbnail(maxPixels: Int = previewPixels) -> Data? {
         guard let image = items.first?.first(where: \.isImage),
               let source = CGImageSourceCreateWithData(image.data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                         kCGImageSourceCreateThumbnailWithTransform: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: 56]
+                                        kCGImageSourceThumbnailMaxPixelSize: maxPixels]
         guard let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
