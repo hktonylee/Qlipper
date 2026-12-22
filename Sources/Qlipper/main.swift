@@ -12,7 +12,10 @@ final class App: NSObject, NSApplicationDelegate {
     private var history: History?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        item.button?.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "Qlipper")
+        let icon = NSImage(named: "PaperclipTemplate") ?? NSImage(systemSymbolName: "paperclip", accessibilityDescription: nil)
+        icon?.isTemplate = true
+        icon?.accessibilityDescription = "Qlipper"
+        item.button?.image = icon
         let menu = NSMenu()
         let showItem = menu.addItem(withTitle: "Open History   ⇧⌘V", action: #selector(show), keyEquivalent: "")
         showItem.target = self

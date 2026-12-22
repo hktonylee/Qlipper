@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="blue" x1=".25" y1="0" x2=".75" y2="1">
+      <stop stop-color="#39dafa"/>
+      <stop offset=".48" stop-color="#147eff"/>
+      <stop offset="1" stop-color="#3833c7"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity=".65"/>
+      <stop offset=".5" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="#15127a" stop-opacity=".5"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.2"/>
+    </filter>
+    <!-- Centered 80-unit tile. Each corner occupies one quarter of a side. -->
+    <path id="tile" d="M30 10H70Q90 10 90 30V70Q90 90 70 90H30Q10 90 10 70V30Q10 10 30 10Z"/>
+    <!-- Union of tangent lines and semicircles. Radii 15:10:5, shared top center, 10-unit pitch. -->
+    <path id="clip" d="M35 62V36a15 15 0 0 1 30 0V66a10 10 0 0 1-20 0V36a5 5 0 0 1 10 0V60"/>
+  </defs>
+  <use href="#tile" y="1.5" fill="#071336" opacity=".32" filter="url(#shadow)"/>
+  <use href="#tile" fill="url(#blue)" stroke="url(#rim)" stroke-width=".5"/>
+  <g fill="none" stroke-width="6" stroke-linecap="round" transform="translate(-2.5 0) rotate(42 50 50)">
+    <use href="#clip" x="1" y="1" stroke="#102589" opacity=".45" filter="url(#shadow)"/>
+    <use href="#clip" stroke="white"/>
+  </g>
+</svg>

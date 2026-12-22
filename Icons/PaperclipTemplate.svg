@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 100 100">
+  <!-- Same tangent semicircles as AppIcon, radii 15:10:5. Enlarge for menu bar. -->
+  <path d="M35 62V36a15 15 0 0 1 30 0V66a10 10 0 0 1-20 0V36a5 5 0 0 1 10 0V60"
+        transform="translate(46 50) rotate(42) scale(1.58) translate(-50 -50)"
+        stroke="currentColor" stroke-width="5.6" stroke-linecap="round" fill="none"/>
+</svg>
