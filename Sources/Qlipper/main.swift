@@ -4,6 +4,7 @@ import Carbon.HIToolbox
 @MainActor
 final class App: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let exclusions = ExclusionSettings()
     private var clipboard = Clipboard(.general)
     private let historyLock = HistoryLock()
     private var picker: Picker?
@@ -16,6 +17,9 @@ final class App: NSObject, NSApplicationDelegate {
         let showItem = menu.addItem(withTitle: "Open History   ⇧⌘V", action: #selector(show), keyEquivalent: "")
         showItem.target = self
         menu.addItem(withTitle: "Enable Auto-Paste…", action: #selector(enablePaste), keyEquivalent: "").target = self
+        clipboard.excludedApps = exclusions.apps
+        exclusions.onChange = { [weak self] apps in self?.clipboard.excludedApps = apps }
+        exclusions.addSettings(to: menu)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Qlipper", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu

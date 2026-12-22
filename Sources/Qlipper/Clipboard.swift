@@ -5,9 +5,9 @@ import Carbon.HIToolbox
 struct Clipboard {
     let board: NSPasteboard
     private var change: Int
-    private let excludedApps: Set<String>
+    var excludedApps: Set<String>
 
-    init(_ board: NSPasteboard, excludedApps: Set<String> = ["com.apple.Passwords"]) {
+    init(_ board: NSPasteboard, excludedApps: Set<String> = ExclusionSettings.defaultApps) {
         self.excludedApps = excludedApps
         self.board = board
         change = board.changeCount
