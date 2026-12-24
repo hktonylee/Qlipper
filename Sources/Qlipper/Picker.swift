@@ -162,14 +162,26 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.lineBreakMode = .byTruncatingTail
         let icon = NSImageView()
+        let cell = NSStackView(views: [icon, label])
+        cell.alignment = .centerY
+        cell.spacing = 10
+        cell.edgeInsets = .init(top: 0, left: 3, bottom: 0, right: 5)
         if let thumbnail = clips[row].thumbnail, let image = NSImage(data: thumbnail) {
             icon.image = image
             icon.imageScaling = .scaleProportionallyUpOrDown
-            let side = imageRowHeight - 8
-            icon.widthAnchor.constraint(equalToConstant: side).isActive = true
-            icon.heightAnchor.constraint(equalToConstant: side).isActive = true
-            label.maximumNumberOfLines = min(3, Int(side / 17))
-            let pixels = Int(ceil(side * backingScaleFactor))
+            let height = imageRowHeight - 8
+            let width = height * image.size.width / image.size.height
+            let maxWidthFraction = 0.65
+            let preferredWidth = icon.widthAnchor.constraint(equalToConstant: width)
+            preferredWidth.priority = .defaultHigh
+            NSLayoutConstraint.activate([
+                preferredWidth,
+                icon.widthAnchor.constraint(lessThanOrEqualTo: cell.widthAnchor, multiplier: maxWidthFraction),
+                icon.heightAnchor.constraint(equalToConstant: height)
+            ])
+            label.maximumNumberOfLines = min(3, Int(height / 17))
+            let previewWidth = min(width, (tableColumn?.width ?? tableView.bounds.width) * maxWidthFraction)
+            let pixels = Int(ceil(max(previewWidth, height) * backingScaleFactor))
             if pixels > PasteboardContent.previewPixels {
                 let clip = clips[row]
                 Task { [weak icon, history] in
@@ -183,10 +195,6 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
             icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             icon.contentTintColor = .secondaryLabelColor
         }
-        let cell = NSStackView(views: [icon, label])
-        cell.alignment = .centerY
-        cell.spacing = 10
-        cell.edgeInsets = .init(top: 0, left: 3, bottom: 0, right: 5)
         return cell
     }
 

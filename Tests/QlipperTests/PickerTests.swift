@@ -27,7 +27,7 @@ import Testing
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let store = try History(path: ":memory:", key: SymmetricKey(size: .bits256))
-    let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 480, pixelsHigh: 320,
+    let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1600, pixelsHigh: 400,
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     let data = try #require(bitmap.representation(using: .png, properties: [:]))
@@ -49,7 +49,9 @@ import Testing
         let icon = try #require(cell.arrangedSubviews.first as? NSImageView)
         cell.layoutSubtreeIfNeeded()
         #expect(icon.bounds.height == CGFloat(height - 8))
-        let pixels = Int(CGFloat(height - 8) * picker.backingScaleFactor)
+        let expectedWidth = min(CGFloat((height - 8) * 4), cell.bounds.width * 0.65)
+        #expect(abs(icon.bounds.width - expectedWidth) < 1)
+        let pixels = Int(expectedWidth * picker.backingScaleFactor)
         for _ in 0..<100 where (icon.image?.representations.first?.pixelsWide ?? 0) < pixels {
             try await Task.sleep(for: .milliseconds(10))
         }
