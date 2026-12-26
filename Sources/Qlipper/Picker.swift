@@ -4,7 +4,8 @@ import AppKit
 final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     static let imageRowHeights = 36.0...180.0
     private let defaults: UserDefaults
-    private var imageRowHeight = CGFloat(imageRowHeights.lowerBound)
+    private var maxImageRowHeight = CGFloat(imageRowHeights.lowerBound)
+    private var imageSizes = [Int64: NSSize]()
     private let search = NSSearchField()
     private let table = NSTableView()
     private let footer = NSTextField(labelWithString: "")
@@ -101,6 +102,7 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         loading = nil
         more = false
         clips.removeAll()
+        imageSizes.removeAll()
         table.reloadData()
         search.stringValue = ""
         super.orderOut(sender)
@@ -110,10 +112,11 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
 
     private func reload() {
         let height = defaults.double(forKey: "maxImageRowHeight").rounded()
-        imageRowHeight = CGFloat(min(max(height, Self.imageRowHeights.lowerBound), Self.imageRowHeights.upperBound))
+        maxImageRowHeight = CGFloat(min(max(height, Self.imageRowHeights.lowerBound), Self.imageRowHeights.upperBound))
         loading?.cancel()
         loading = nil
         clips.removeAll()
+        imageSizes.removeAll()
         more = false
         table.reloadData()
         footer.stringValue = "Searching…"
@@ -129,6 +132,10 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
                 let page = try await history.page(matching: query, before: cursor)
                 try Task.checkCancellation()
                 let first = clips.isEmpty
+                for clip in page {
+                    guard let data = clip.thumbnail, let image = NSImage(data: data) else { continue }
+                    imageSizes[clip.id] = fittedSize(image.size, thumbnail: true)
+                }
                 clips += page
                 more = page.count == 100
                 loading = nil
@@ -146,10 +153,22 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         }
     }
 
+    private func fittedSize(_ size: NSSize, thumbnail: Bool = false) -> NSSize {
+        let maxWidth = table.tableColumns[0].width * 0.65
+        var scale = min(maxImageRowHeight / size.height, maxWidth / size.width)
+        // A capped thumbnail only tells us the aspect ratio until the larger preview loads.
+        if !thumbnail || max(size.width, size.height) < CGFloat(PasteboardContent.previewPixels) {
+            scale = min(1, scale)
+        }
+        return NSSize(width: size.width * scale, height: size.height * scale)
+    }
+
     func numberOfRows(in tableView: NSTableView) -> Int { clips.count }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        if clips[row].thumbnail != nil { return imageRowHeight }
+        if let size = imageSizes[clips[row].id] {
+            return max(tableView.rowHeight, ceil(size.height))
+        }
         let lines = Self.previewLines(clips[row].text)
         return tableView.rowHeight + CGFloat(lines.count - 1) * 17
     }
@@ -166,28 +185,33 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         cell.alignment = .centerY
         cell.spacing = 10
         cell.edgeInsets = .init(top: 0, left: 3, bottom: 0, right: 5)
-        if let thumbnail = clips[row].thumbnail, let image = NSImage(data: thumbnail) {
-            icon.image = image
+        let clip = clips[row]
+        if let size = imageSizes[clip.id], let thumbnail = clip.thumbnail {
+            icon.image = NSImage(data: thumbnail)
+            icon.imageAlignment = .alignLeft
             icon.imageScaling = .scaleProportionallyUpOrDown
-            let height = imageRowHeight - 8
-            let width = height * image.size.width / image.size.height
-            let maxWidthFraction = 0.65
-            let preferredWidth = icon.widthAnchor.constraint(equalToConstant: width)
-            preferredWidth.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                preferredWidth,
-                icon.widthAnchor.constraint(lessThanOrEqualTo: cell.widthAnchor, multiplier: maxWidthFraction),
-                icon.heightAnchor.constraint(equalToConstant: height)
-            ])
-            label.maximumNumberOfLines = min(3, Int(height / 17))
-            let previewWidth = min(width, (tableColumn?.width ?? tableView.bounds.width) * maxWidthFraction)
-            let pixels = Int(ceil(max(previewWidth, height) * backingScaleFactor))
+            let width = icon.widthAnchor.constraint(equalToConstant: size.width)
+            let height = icon.heightAnchor.constraint(equalToConstant: size.height)
+            NSLayoutConstraint.activate([width, height])
+            label.maximumNumberOfLines = min(3, Int(max(tableView.rowHeight, size.height) / 17))
+            let pixels = Int(ceil(max(size.width, size.height) * backingScaleFactor))
             if pixels > PasteboardContent.previewPixels {
-                let clip = clips[row]
-                Task { [weak icon, history] in
+                Task { [weak self, weak icon, weak label, history] in
                     guard icon != nil, let data = try? await history.thumbnail(for: clip, maxPixels: pixels),
-                          let larger = NSImage(data: data) else { return }
-                    icon?.image = larger
+                          let larger = NSImage(data: data), let self, let icon,
+                          table.row(for: icon) == row, clips.indices.contains(row), clips[row] == clip else { return }
+                    icon.image = larger
+                    let fitted = fittedSize(larger.size)
+                    imageSizes[clip.id] = fitted
+                    width.constant = fitted.width
+                    height.constant = fitted.height
+                    if ceil(fitted.height) != ceil(size.height) {
+                        label?.maximumNumberOfLines = min(3, Int(max(table.rowHeight, fitted.height) / 17))
+                        await NSAnimationContext.runAnimationGroup { context in
+                            context.duration = 0
+                            table.noteHeightOfRows(withIndexesChanged: IndexSet(integer: row))
+                        }
+                    }
                 }
             }
         } else {
