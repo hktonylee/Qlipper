@@ -3,3 +3,4 @@
 .qqq/
 fastlane/report.xml
 fastlane/README.md
+/dist/

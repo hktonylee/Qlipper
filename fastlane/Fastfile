@@ -16,5 +16,7 @@ lane :build do
     FileUtils.cp("#{bin}/Qlipper", "#{contents}/MacOS")
     sh("codesign", "--force", "--sign", "Apple Development", app)
     sh("codesign", "--verify", "--strict", app)
+    FileUtils.mkdir_p("dist/macos")
+    FileUtils.ln_s(app, "dist/macos", relative: true, force: true)
   end
 end

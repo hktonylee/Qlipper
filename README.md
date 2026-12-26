@@ -13,7 +13,7 @@ From the repository root, run
 ```sh
 mise install ruby@4
 make app
-open .build/release/Qlipper.app
+open dist/macos/Qlipper.app
 ```
 
 The [Makefile](Makefile) uses Bundler to install missing gems. [Fastlane](fastlane/Fastfile) builds the Swift package, bundles the app resources, signs the app, and verifies the signature.
