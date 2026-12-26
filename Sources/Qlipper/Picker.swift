@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 @MainActor
 final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
@@ -187,20 +188,27 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         cell.edgeInsets = .init(top: 0, left: 3, bottom: 0, right: 5)
         let clip = clips[row]
         if let size = imageSizes[clip.id], let thumbnail = clip.thumbnail {
-            icon.image = NSImage(data: thumbnail)
-            icon.imageAlignment = .alignLeft
-            icon.imageScaling = .scaleProportionallyUpOrDown
-            let width = icon.widthAnchor.constraint(equalToConstant: size.width)
-            let height = icon.heightAnchor.constraint(equalToConstant: size.height)
+            icon.image = NSImage(systemSymbolName: "photo", accessibilityDescription: clip.text)
+            let preview = NSImageView()
+            cell.insertArrangedSubview(preview, at: 1)
+            if Self.isImageFormatTitle(clip.text) {
+                label.removeFromSuperview()
+                cell.addArrangedSubview(NSView())
+            }
+            preview.image = NSImage(data: thumbnail)
+            preview.imageAlignment = .alignLeft
+            preview.imageScaling = .scaleProportionallyUpOrDown
+            let width = preview.widthAnchor.constraint(equalToConstant: size.width)
+            let height = preview.heightAnchor.constraint(equalToConstant: size.height)
             NSLayoutConstraint.activate([width, height])
             label.maximumNumberOfLines = min(3, Int(max(tableView.rowHeight, size.height) / 17))
             let pixels = Int(ceil(max(size.width, size.height) * backingScaleFactor))
             if pixels > PasteboardContent.previewPixels {
-                Task { [weak self, weak icon, weak label, history] in
-                    guard icon != nil, let data = try? await history.thumbnail(for: clip, maxPixels: pixels),
-                          let larger = NSImage(data: data), let self, let icon,
-                          table.row(for: icon) == row, clips.indices.contains(row), clips[row] == clip else { return }
-                    icon.image = larger
+                Task { [weak self, weak preview, weak label, history] in
+                    guard preview != nil, let data = try? await history.thumbnail(for: clip, maxPixels: pixels),
+                          let larger = NSImage(data: data), let self, let preview,
+                          table.row(for: preview) == row, clips.indices.contains(row), clips[row] == clip else { return }
+                    preview.image = larger
                     let fitted = fittedSize(larger.size)
                     imageSizes[clip.id] = fitted
                     width.constant = fitted.width
@@ -217,13 +225,21 @@ final class Picker: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearc
         } else {
             let symbol = clips[row].payloadTag == nil ? "doc.text" : "doc.on.clipboard"
             icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            icon.contentTintColor = .secondaryLabelColor
         }
+        icon.contentTintColor = .secondaryLabelColor
         return cell
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         PickerRow()
+    }
+
+    private static func isImageFormatTitle(_ text: String) -> Bool {
+        let suffix = " image"
+        guard text.hasSuffix(suffix) else { return false }
+        let format = String(text.dropLast(suffix.count))
+        let type = format == format.uppercased() ? UTType(filenameExtension: format) : UTType(format)
+        return type?.conforms(to: .image) == true
     }
 
     private static func previewLines(_ text: String) -> [Substring] {

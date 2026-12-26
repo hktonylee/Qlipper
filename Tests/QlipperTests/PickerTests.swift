@@ -21,8 +21,8 @@ import Testing
     #expect(Picker.preview("one\ntwo\nthree\nfour", matching: "").string == "one\ntwo\nthree…")
 }
 
-@MainActor @Test(arguments: [(1600, 400), (400, 1600), (80, 60), (16, 12)])
-func imageRowHeightPreference(pixelsWide: Int, pixelsHigh: Int) async throws {
+@MainActor @Test(arguments: [(1600, 400, nil), (400, 1600, nil), (80, 60, "Reference image"), (16, 12, nil)])
+func imageRowHeightPreference(pixelsWide: Int, pixelsHigh: Int, caption: String?) async throws {
     _ = NSApplication.shared
     let suite = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))
@@ -33,7 +33,11 @@ func imageRowHeightPreference(pixelsWide: Int, pixelsHigh: Int) async throws {
         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     let data = try #require(bitmap.representation(using: .png, properties: [:]))
     try await store.append("plain")
-    try await store.append(PasteboardContent(items: [[.init(type: "public.png", data: data)]]))
+    var item = [PasteboardContent.Representation(type: "public.png", data: data)]
+    if let caption {
+        item.append(.init(type: NSPasteboard.PasteboardType.string.rawValue, data: Data(caption.utf8)))
+    }
+    try await store.append(PasteboardContent(items: [item]))
     let picker = Picker(history: store, defaults: defaults, openSettings: {}) { _ in }
     defer { picker.orderOut(nil) }
     let scroll = try #require(picker.contentView?.subviews.compactMap { $0 as? NSScrollView }.first)
@@ -47,7 +51,9 @@ func imageRowHeightPreference(pixelsWide: Int, pixelsHigh: Int) async throws {
         #expect(table.rect(ofRow: 1).height == 36)
         picker.contentView?.layoutSubtreeIfNeeded()
         let cell = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSStackView)
-        let icon = try #require(cell.arrangedSubviews.first as? NSImageView)
+        let symbol = try #require(cell.arrangedSubviews.first as? NSImageView)
+        #expect(symbol.image != nil)
+        let icon = try #require(cell.arrangedSubviews.dropFirst().first as? NSImageView)
         let width = CGFloat(pixelsWide)
         let scale = min(1, CGFloat(height) / CGFloat(pixelsHigh), cell.bounds.width * 0.65 / width)
         let expectedWidth = width * scale
@@ -57,11 +63,12 @@ func imageRowHeightPreference(pixelsWide: Int, pixelsHigh: Int) async throws {
             try await Task.sleep(for: .milliseconds(10))
         }
         cell.layoutSubtreeIfNeeded()
-        let label = try #require(cell.arrangedSubviews.last as? NSTextField)
-        #expect(abs(label.frame.minX - icon.frame.maxX - cell.spacing) <= 2)
+        let labels = cell.arrangedSubviews.compactMap { ($0 as? NSTextField)?.stringValue }
+        #expect(labels == (caption.map { [$0] } ?? []))
+        #expect(abs(icon.frame.minX - symbol.frame.maxX - cell.spacing) <= 2)
         #expect(icon.imageAlignment == .alignLeft)
         #expect((icon.image?.representations.first?.pixelsWide ?? 0) >= pixels)
-        #expect(abs(icon.frame.minX - 3) < 1)
+        #expect(abs(symbol.frame.minX - 3) < 1)
         #expect(abs(icon.bounds.width - expectedWidth) < 1)
         #expect(abs(icon.bounds.height - expectedHeight) < 1)
         #expect(abs(table.rect(ofRow: 0).height - max(36, ceil(expectedHeight))) <= 1)
